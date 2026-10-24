@@ -12,14 +12,17 @@ AI のコーディングエージェント向けの案内は [AGENTS.md](AGENTS.
 
 ## インストール
 
-Python 3.11 以上が必要です。experiment-core はまだ PyPI に登録されていません。本体と、必要な 2 つのパッケージを、依存の解決をせずに GitHub から入れます。
+
+Python 3.11 以上が必要です。experiment-core はまだ PyPI に登録されていません。本体と、必要な 2 つのパッケージを一緒に GitHub から入れます。
 
 ```bash
-G=git+https://github.com/OperantKit
-pip install --no-deps $G/contingency-dsl-py $G/contingency-py $G/experiment-core
+# PyPI に公開されるまでは、OperantKit の依存と一緒に GitHub から入れる。
+pip install git+https://github.com/OperantKit/contingency-dsl-py \
+            git+https://github.com/OperantKit/contingency-py \
+            git+https://github.com/OperantKit/experiment-core
 ```
 
-`pip check` はこれらの開発版のあいだの版の不一致を報告しますが、以下の例には影響しません。
+依存は pip が解決するので、`pip check` は何も報告しません。
 
 ## 例
 

@@ -12,14 +12,17 @@ Notes for AI coding agents are in [AGENTS.md](AGENTS.md).
 
 ## Installation
 
-Python 3.11 or newer. experiment-core is not on PyPI yet. Install it and the two packages it needs from GitHub without dependency resolution:
+
+Python 3.11 or newer. experiment-core is not on PyPI yet. Install it from GitHub together with the two packages it needs:
 
 ```bash
-G=git+https://github.com/OperantKit
-pip install --no-deps $G/contingency-dsl-py $G/contingency-py $G/experiment-core
+# Until the PyPI release, install from GitHub together with its OperantKit dependencies.
+pip install git+https://github.com/OperantKit/contingency-dsl-py \
+            git+https://github.com/OperantKit/contingency-py \
+            git+https://github.com/OperantKit/experiment-core
 ```
 
-`pip check` reports version mismatches between these development builds; they do not affect the example below.
+pip resolves the dependencies between them, and `pip check` reports nothing.
 
 ## Example
 
