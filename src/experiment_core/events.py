@@ -29,11 +29,18 @@ class ResponseEvent:
     ``operandum`` distinguishes which key/lever produced the response in
     multi-operandum schedules (concurrent or multiple). ``None`` is the
     convention for single-operandum sessions.
+
+    ``timestamp`` is the session time: the clock the schedule, the
+    reinforcer events and the exit conditions run on. ``device_time``
+    is the time the apparatus itself stamped on the response, kept for
+    the record only (it does not drive the schedule). ``None`` means
+    the source has no clock of its own (virtual subjects, manual input).
     """
 
     id: int
     timestamp: float
     operandum: int | None = None
+    device_time: float | None = None
 
 
 @dataclass

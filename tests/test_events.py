@@ -37,6 +37,19 @@ def test_response_event_with_explicit_operandum() -> None:
 
 
 @pytest.mark.unit
+def test_response_event_default_device_time_is_none() -> None:
+    e = ResponseEvent(id=1, timestamp=0.5)
+    assert e.device_time is None
+
+
+@pytest.mark.unit
+def test_response_event_keeps_device_time_apart_from_session_time() -> None:
+    e = ResponseEvent(id=1, timestamp=0.5, operandum=0, device_time=324419.687)
+    assert e.timestamp == 0.5
+    assert e.device_time == 324419.687
+
+
+@pytest.mark.unit
 def test_reinforcer_start_event_defaults() -> None:
     e = ReinforcerStartEvent(id=1, timestamp=1.0)
     assert e.operandum is None

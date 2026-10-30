@@ -86,6 +86,19 @@ def test_event_to_dict_roundtrips_response_event_with_operandum() -> None:
         "id": 42,
         "timestamp": 2.5,
         "operandum": 1,
+        "device_time": None,
+    }
+
+
+@pytest.mark.unit
+def test_event_to_dict_roundtrips_response_event_with_device_time() -> None:
+    evt = ResponseEvent(id=7, timestamp=2.5, device_time=2.498)
+    restored = json.loads(json.dumps(event_to_dict(evt)))
+    assert restored == {
+        "id": 7,
+        "timestamp": 2.5,
+        "operandum": None,
+        "device_time": 2.498,
     }
 
 
