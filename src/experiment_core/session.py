@@ -84,6 +84,9 @@ class Session:
         # actually starts on a later update tick.
         self._pending_trigger_timestamp: float | None = None
 
+        # Highest total response count passed to update() while REINFORCING.
+        self._total_responses_during_access: int = 0
+
         # --- Concurrent (multi-operandum) bookkeeping ----------------
         self._is_concurrent: bool = _is_contingency_concurrent(schedule)
         self._concurrent_component_keys: list[str] = (
@@ -95,6 +98,8 @@ class Session:
         self._component_responses: list[int] = [0] * n_components
         self._last_reinforcement_responses_per: list[int] = [0] * n_components
         self._last_reinforcement_time_per: list[float] = [0.0] * n_components
+        # Per-operandum totals when the current reinforcer started.
+        self._component_responses_at_access_start: list[int] = [0] * n_components
 
         # Operandum (string key) of the in-flight response on the current
         # update tick. Populated by :meth:`handle_response_on` and consumed
@@ -151,7 +156,15 @@ class Session:
         # pending reinforcement by updating its event timestamp and potency
         # to reflect the delay between the triggering response and the
         # actual delivery time.
+        #
+        # Responses arriving during reinforcer access are not passed to the
+        # schedule. Only the latest total is remembered; end_reinforcement()
+        # aligns the response baseline to it so the requirement (and the IRT
+        # clock) start again from the end of access.
         if self.state == SessionState.REINFORCING:
+            self._pending_response_operandum = None
+            if total_responses > self._total_responses_during_access:
+                self._total_responses_during_access = total_responses
             if self._pending_trigger_timestamp is None:
                 return
             if total_responses == self.observation.total_responses:
@@ -233,6 +246,7 @@ class Session:
         self.reinforcement_count += 1
         self.reinforcement_history.append((timestamp, self.reinforcement_count))
         self._last_reinforced_operandum = operandum
+        self._component_responses_at_access_start = list(self._component_responses)
         start_event = ReinforcerStartEvent(
             self.reinforcement_count,
             timestamp,
@@ -262,11 +276,28 @@ class Session:
             self.events.append(
                 ReinforcerEndEvent(self.reinforcement_count, timestamp, operandum=op)
             )
+            # Responses recorded during access stay in the totals but fall
+            # outside every response requirement.
+            total = max(self.observation.total_responses, self._total_responses_during_access)
+            self.observation.total_responses = total
+            self._total_responses_during_access = 0
             self._last_reinforcement_time = timestamp
-            self._last_reinforcement_responses = self.observation.total_responses
-            if self._is_concurrent and op is not None:
-                self._last_reinforcement_time_per[op] = timestamp
-                self._last_reinforcement_responses_per[op] = self._component_responses[op]
+            self._last_reinforcement_responses = total
+            if self._is_concurrent:
+                # Reinforced operandum: count again from zero. Others: drop
+                # only the responses made during access.
+                self._last_reinforcement_responses_per = [
+                    base + (now - at_start)
+                    for base, now, at_start in zip(
+                        self._last_reinforcement_responses_per,
+                        self._component_responses,
+                        self._component_responses_at_access_start,
+                        strict=True,
+                    )
+                ]
+                if op is not None:
+                    self._last_reinforcement_time_per[op] = timestamp
+                    self._last_reinforcement_responses_per[op] = self._component_responses[op]
             self._last_reinforced_operandum = None
             self._pending_trigger_timestamp = None
             self._pending_reinforcer_event = None
