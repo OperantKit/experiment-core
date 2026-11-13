@@ -36,7 +36,7 @@ print(session.state.name, session.reinforcement_count)  # FINISHED 2
 
 ## Docs
 
-- [README](https://github.com/OperantKit/experiment-core/blob/main/README.md): role, 30-second example, why not to hand-roll a session loop, module map
+- [README](https://github.com/OperantKit/experiment-core/blob/main/README.md): role, example, why not to hand-roll a session loop, module map
 - [AGENTS.md](https://github.com/OperantKit/experiment-core/blob/main/AGENTS.md): when to use this package and what not to do
 
 ## Related packages
