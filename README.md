@@ -18,7 +18,7 @@ Python 3.11 or newer. experiment-core is not on PyPI yet. Install it from GitHub
 ```bash
 # Until the PyPI release, install from GitHub together with its OperantKit dependencies.
 G=git+https://github.com/OperantKit
-pip install --no-deps $G/contingency-dsl-py $G/contingency-py $G/experiment-core
+pip install --no-deps $G/contingency-dsl-py $G/contingency-py $G/session-recorder $G/experiment-core
 ```
 
 `--no-deps` is needed because the GitHub builds carry development version numbers that do not satisfy each other's version ranges, so plain `pip install` stops with `ResolutionImpossible`. For the same reason `pip check` reports these version mismatches; they do not affect the example below. No third-party packages are needed.
@@ -57,7 +57,7 @@ To send the same events to a file or a live viewer as they happen, drive the ses
 | `session` | The session: states IDLE → RUNNING → REINFORCING → FINISHED, the event log, per-operandum counts under concurrent schedules (`handle_response_on(index, timestamp)`), reinforcement rate, and behavioral momentum as reinforcement rate raised to a sensitivity exponent (Nevin, 1992) | `Session` |
 | `delay` | The potency of a delayed reinforcer, `exp(-k * delay)`, with a smaller `k` when the delay is signaled; recorded on each `ReinforcerStartEvent` | `DelayFunction` |
 | `exit_condition` | When the session ends | `ExitCondition`, `ReinforcementCountExit`, `TimeLimitExit` |
-| `events` | Session states and events | `SessionState`, `ResponseEvent`, `ReinforcerStartEvent`, `ReinforcerEndEvent`, `StateChangeEvent`, `SessionEvent` |
+| `events` | Session states and events (defined in [session-recorder](https://github.com/OperantKit/session-recorder) and re-exported here; the same objects) | `SessionState`, `ResponseEvent`, `ReinforcerStartEvent`, `ReinforcerEndEvent`, `StateChangeEvent`, `SessionEvent` |
 | `sink` | Anything with `emit(event)` receives events; `event_to_dict` gives a JSON-ready dict | `EventSink`, `InMemorySink`, `event_to_dict` |
 | `context` | An experimental context: the background stimuli as named feature intensities, compared by cosine similarity | `ExperimentContext` |
 | `renewal` | ABA, AAB, and ABC renewal designs (Bouton & Bolles, 1979; Bouton, 2004) | `RenewalParadigm`, `ContextualSession`, `RenewalExperiment`, `PhaseRecord`, `PhaseResult`, `renewal_index` |
@@ -80,7 +80,7 @@ experiment-core does not implement schedules (they come from contingency-py), wr
 git clone https://github.com/OperantKit/experiment-core && cd experiment-core
 python -m venv .venv
 G=git+https://github.com/OperantKit
-.venv/bin/python -m pip install --no-deps $G/contingency-dsl-py $G/contingency-py -e .
+.venv/bin/python -m pip install --no-deps $G/contingency-dsl-py $G/contingency-py $G/session-recorder -e .
 .venv/bin/python -m pip install pytest pytest-cov
 .venv/bin/pytest
 ```

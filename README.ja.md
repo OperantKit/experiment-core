@@ -18,7 +18,7 @@ Python 3.11 以上が必要です。experiment-core はまだ PyPI に登録さ�
 ```bash
 # PyPI に公開されるまでは、OperantKit の依存と一緒に GitHub から入れる。
 G=git+https://github.com/OperantKit
-pip install --no-deps $G/contingency-dsl-py $G/contingency-py $G/experiment-core
+pip install --no-deps $G/contingency-dsl-py $G/contingency-py $G/session-recorder $G/experiment-core
 ```
 
 `--no-deps` が要るのは、GitHub から入れた版が開発版の番号を名乗り、互いの版の範囲を満たさないためです。付けずに `pip install` すると `ResolutionImpossible` で止まります。同じ理由で `pip check` はこの版の不一致を報告しますが、下の例の動作には影響しません。OperantKit 以外のパッケージは要りません。
@@ -57,7 +57,7 @@ print([(type(e).__name__, e.timestamp) for e in session.events if not isinstance
 | `session` | セッション本体。状態 IDLE → RUNNING → REINFORCING → FINISHED、イベントの記録、並立スケジュールでのオペランダムごとの反応数（`handle_response_on(index, timestamp)`）、強化率、強化率を感度の指数で累乗した行動モメンタム（Nevin, 1992） | `Session` |
 | `delay` | 遅延した強化子の効力 `exp(-k * delay)`。遅延に信号があるときは `k` を小さくします。各 `ReinforcerStartEvent` に記録されます | `DelayFunction` |
 | `exit_condition` | セッションをいつ終えるか | `ExitCondition`、`ReinforcementCountExit`、`TimeLimitExit` |
-| `events` | セッションの状態とイベント | `SessionState`、`ResponseEvent`、`ReinforcerStartEvent`、`ReinforcerEndEvent`、`StateChangeEvent`、`SessionEvent` |
+| `events` | セッションの状態とイベント（[session-recorder](https://github.com/OperantKit/session-recorder) が定め、ここから同じものを出し直します） | `SessionState`、`ResponseEvent`、`ReinforcerStartEvent`、`ReinforcerEndEvent`、`StateChangeEvent`、`SessionEvent` |
 | `sink` | `emit(event)` を持つものなら何でもイベントを受け取れます。`event_to_dict` は JSON にできる dict を返します | `EventSink`、`InMemorySink`、`event_to_dict` |
 | `context` | 実験文脈。背景刺激を名前つきの特徴の強さで表し、コサイン類似度で比べます | `ExperimentContext` |
 | `renewal` | ABA・AAB・ABC のリニューアルの実験計画（Bouton & Bolles, 1979; Bouton, 2004） | `RenewalParadigm`、`ContextualSession`、`RenewalExperiment`、`PhaseRecord`、`PhaseResult`、`renewal_index` |
@@ -80,7 +80,7 @@ experiment-core はスケジュールを実装しません（contingency-py が�
 git clone https://github.com/OperantKit/experiment-core && cd experiment-core
 python -m venv .venv
 G=git+https://github.com/OperantKit
-.venv/bin/python -m pip install --no-deps $G/contingency-dsl-py $G/contingency-py -e .
+.venv/bin/python -m pip install --no-deps $G/contingency-dsl-py $G/contingency-py $G/session-recorder -e .
 .venv/bin/python -m pip install pytest pytest-cov
 .venv/bin/pytest
 ```

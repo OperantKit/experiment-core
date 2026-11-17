@@ -1,7 +1,9 @@
 """EventSink Protocol and in-memory reference implementation.
 
-experiment-core owns the event *types* (:mod:`experiment_core.events`)
-but delegates *persistence* to downstream packages:
+The event types and the :class:`EventSink` Protocol are owned by
+``session-recorder`` and re-exported here under the same names.
+experiment-core emits the events and delegates *persistence* to
+downstream packages:
 
 - ``session-recorder`` writes events to OKL v1
 - ``session-visualizer`` streams them to a dashboard (live SSE)
@@ -21,17 +23,13 @@ from __future__ import annotations
 
 from dataclasses import asdict, is_dataclass
 from enum import Enum
-from typing import Any, Protocol, runtime_checkable
+from typing import Any
+
+from session_recorder.protocol import EventSink
 
 from .events import SessionEvent
 
-
-@runtime_checkable
-class EventSink(Protocol):
-    """Accepts Session events as they are emitted."""
-
-    def emit(self, event: SessionEvent) -> None:  # pragma: no cover
-        ...
+__all__ = ["EventSink", "InMemorySink", "event_to_dict"]
 
 
 def event_to_dict(event: SessionEvent) -> dict[str, Any]:
