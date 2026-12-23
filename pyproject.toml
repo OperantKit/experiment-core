@@ -3,7 +3,7 @@ requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [project]
-name = "experiment-core"
+name = "operantkit-experiment-core"
 dynamic = ["version"]
 description = "Experimental orchestration core for operantkit: Session lifecycle, ExperimentContext, Renewal (ABA/AAB/ABC). Drives contingency-py schedules via step/reset."
 readme = "README.md"
@@ -11,8 +11,8 @@ requires-python = ">=3.11"
 license = { file = "LICENSE" }
 authors = [{ name = "operantkit contributors" }]
 dependencies = [
-    "contingency-py>=0.1.1,<0.2",
-    "session-recorder>=0.2,<0.3",
+    "operantkit-contingency-py>=0.1.1,<0.2",
+    "operantkit-session-recorder>=0.2,<0.3",
 ]
 
 [project.optional-dependencies]
