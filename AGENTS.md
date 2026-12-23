@@ -16,7 +16,7 @@ For a callback-style driver with sinks (`tee(InMemorySink(), OklSink(...))`) use
 - Reinforcer delivery is a state (`REINFORCING`) with its own start and end events, not an instantaneous flag; the schedule is not stepped while a reinforcer is being delivered.
 - Exit conditions (`ReinforcementCountExit`, `TimeLimitExit`) are evaluated on every update and end the session with a `StateChangeEvent` to `FINISHED`.
 - The schedule is stepped with the seconds since `start(timestamp)`, not with the raw timestamps, so any clock will do; a schedule object of your own sees that elapsed time in `now` and `event.time`.
-- Each `ReinforcerStartEvent` carries a `potency` computed from the delay between the triggering response and delivery (`DelayFunction`, exponential decay `exp(-k * delay)`, slower when the delay is signaled).
+- Each `ReinforcerStartEvent` carries a `potency` computed once, when the reinforcer starts, from the time since the last response (`DelayFunction`, exponential decay `exp(-k * delay)`); it is 1.0 when a response produces the reinforcer. Responses during delivery are not used, and before any response the time is counted from 0.
 - Concurrent schedules map an integer operandum index to the component key (`"c0"`, `"c1"`, ...) and keep per-operandum response counts.
 - Events are plain dataclasses; `event_to_dict` gives a JSON-ready dict, and any object with `emit(event)` is an `EventSink`.
 
@@ -26,7 +26,7 @@ A loop that only asks the schedule "reinforced or not?" leaves out what the sess
 
 - **Reinforcer delivery is an interval.** `Session` enters `REINFORCING` with a `ReinforcerStartEvent` and leaves it with a `ReinforcerEndEvent` when `end_reinforcement` is called; the schedule is not stepped in between. Responses in between are recorded but fall outside the response requirement, which counts again from `end_reinforcement` (on a concurrent schedule, for every operandum).
 - **Exit conditions.** `ReinforcementCountExit` and `TimeLimitExit` are checked on every update and end the session with a `StateChangeEvent` to `FINISHED`.
-- **Delay of reinforcement.** Each `ReinforcerStartEvent` records a `potency` from the delay between the triggering response and delivery (`DelayFunction`, `exp(-k * delay)`, with a smaller `k` when the delay is signaled).
+- **Final start events.** The `timestamp` and `potency` of a `ReinforcerStartEvent` are fixed when it is recorded; advancing the clock during delivery does not change them. There is no way yet for the caller to pass in a delay between a response and the delivery of its reinforcer. `DelayFunction` (`exp(-k * delay)`, with a smaller `k` when the delay is signaled) can be called directly.
 - **Concurrent operanda.** `handle_response_on(index, timestamp)` routes a response to one component of a `Conc(...)` schedule and keeps per-operandum counts.
 - **Context and renewal.** `ExperimentContext` compares contexts by cosine similarity; `RenewalExperiment` and `renewal_index` cover ABA, AAB, and ABC renewal designs.
 - **Events are data.** Every event is a dataclass; `event_to_dict` gives a JSON-ready dict and any object with `emit(event)` can receive them.

@@ -3,8 +3,8 @@
 These tests enforce algorithmic-complexity invariants that are easy to
 lose silently under refactoring:
 
-* ``Session.update()`` must not scan ``events`` while refining a pending
-  reinforcer (previously O(n) per update tick).
+* ``Session.update()`` must not scan ``events`` while a reinforcer is being
+  delivered.
 * ``get_reinforcement_rate`` / ``get_effective_reinforcement_rate`` must
   locate window bounds via binary search, not linear filtering.
 
@@ -52,13 +52,10 @@ def _populate_reinforcers(session: Session, n: int) -> None:
 
 
 @pytest.mark.unit
-def test_update_refinement_no_linear_events_scan() -> None:
-    """`update()` during REINFORCING must not scan self.events backwards.
+def test_update_during_delivery_no_linear_events_scan() -> None:
+    """`update()` during REINFORCING must not scan self.events.
 
-    Previously the code did `for evt in reversed(self.events): ...` to
-    find the pending ReinforcerStartEvent. With N prior events this was
-    O(N) per update tick. We now cache the pending event and verify by
-    measuring runtime against a large dummy-event tail.
+    Verified by measuring runtime against a large dummy-event tail.
     """
     schedule: Schedule = _AlwaysReinforceSchedule()  # type: ignore[assignment]
     session = Session(schedule=schedule)
@@ -67,10 +64,9 @@ def test_update_refinement_no_linear_events_scan() -> None:
     # Trigger a reinforcement to enter REINFORCING state.
     session.update(timestamp=1.0, total_responses=1)
     assert session.state == SessionState.REINFORCING
-    assert session._pending_reinforcer_event is not None
 
     # Pollute self.events with non-reinforcer entries that would dominate
-    # a reversed() scan if the old implementation were still in place.
+    # any scan.
     from experiment_core.events import StateChangeEvent
 
     for _ in range(200_000):
@@ -78,7 +74,7 @@ def test_update_refinement_no_linear_events_scan() -> None:
             StateChangeEvent(SessionState.RUNNING, SessionState.RUNNING, 0.0)
         )
 
-    # Refinement ticks: each call must be O(1), not O(len(events)).
+    # Ticks during delivery: each call must be O(1), not O(len(events)).
     iterations = 500
     t0 = time.perf_counter()
     for i in range(iterations):
@@ -87,7 +83,7 @@ def test_update_refinement_no_linear_events_scan() -> None:
 
     # Generous bound: 500 ticks against 200k tail events. Linear scan
     # would be ~1e8 ops (> 1s easily); O(1) is a few ms on any machine.
-    assert elapsed < 0.5, f"update() refinement appears O(n): {elapsed:.3f}s"
+    assert elapsed < 0.5, f"update() during delivery appears O(n): {elapsed:.3f}s"
 
 
 @pytest.mark.unit
@@ -152,7 +148,7 @@ def test_rate_windowed_matches_naive_implementation() -> None:
     for current_time, window in [(10.0, 5.0), (10.0, 1.0), (12.0, 2.0), (11.0, 100.0)]:
         # Both rate functions use the same half-open-then-inclusive window
         # [current_time - window, current_time]. Events beyond current_time
-        # are excluded (a refined pending reinforcer could sit in the future).
+        # are excluded (the caller may ask about an earlier time).
         naive_hist = [
             h for h in session.reinforcement_history
             if current_time - window <= h[0] <= current_time

@@ -63,18 +63,12 @@ class Session:
         self.reinforcement_history: list[tuple[float, float]] = []
         self._reinforcer_events: list[ReinforcerStartEvent] = []
         self._reinforcer_event_timestamps: list[float] = []
-        self._pending_reinforcer_event: ReinforcerStartEvent | None = None
         self.start_time: float | None = None
         self._last_reinforcement_time: float = 0.0
 
         # Delay of Reinforcement related.
         self.delay_function: DelayFunction = DelayFunction()
         self.default_reinforcer_value: float = default_reinforcer_value
-
-        # Timestamp of the response that triggered the most-recent (pending)
-        # reinforcement. Used to compute delay-to-delivery when reinforcement
-        # actually starts on a later update tick.
-        self._pending_trigger_timestamp: float | None = None
 
         # Highest total response count passed to update() while REINFORCING.
         self._total_responses_during_access: int = 0
@@ -143,11 +137,8 @@ class Session:
 
     def update(self, timestamp: float, total_responses: int) -> None:
         """Advance the session to ``timestamp`` with ``total_responses`` accrued."""
-        # While a reinforcement is in progress (between ReinforcerStartEvent
-        # and ReinforcerEndEvent) subsequent update() calls "refine" the
-        # pending reinforcement by updating its event timestamp and potency
-        # to reflect the delay between the triggering response and the
-        # actual delivery time.
+        # A ReinforcerStartEvent is final once recorded: advancing the clock
+        # during delivery changes neither its timestamp nor its potency.
         #
         # Responses arriving during reinforcer access are not passed to the
         # schedule. Only the latest total is remembered; end_reinforcement()
@@ -157,22 +148,6 @@ class Session:
             self._pending_response_operandum = None
             if total_responses > self._total_responses_during_access:
                 self._total_responses_during_access = total_responses
-            if self._pending_trigger_timestamp is None:
-                return
-            if total_responses == self.observation.total_responses:
-                delay_duration = timestamp - self._pending_trigger_timestamp
-                if delay_duration < 0:
-                    delay_duration = 0.0
-                potency = self.delay_function.calculate_potency(delay_duration, is_signaled=False)
-                pending = self._pending_reinforcer_event
-                if pending is not None:
-                    pending.timestamp = timestamp
-                    pending.potency = potency
-                    if self._reinforcer_event_timestamps:
-                        self._reinforcer_event_timestamps[-1] = timestamp
-                if self.reinforcement_history:
-                    count = self.reinforcement_history[-1][1]
-                    self.reinforcement_history[-1] = (timestamp, count)
             return
 
         if self.state != SessionState.RUNNING:
@@ -235,7 +210,6 @@ class Session:
 
     def _start_reinforcement(self, timestamp: float, operandum: int | None) -> None:
         trigger_ts = self.observation.timestamp_of_triggering_response
-        self._pending_trigger_timestamp = trigger_ts
         delay_duration = max(0.0, timestamp - trigger_ts)
         potency = self.delay_function.calculate_potency(delay_duration, is_signaled=False)
 
@@ -263,7 +237,6 @@ class Session:
         self.events.append(event)
         self._reinforcer_events.append(event)
         self._reinforcer_event_timestamps.append(event.timestamp)
-        self._pending_reinforcer_event = event
 
     def end_reinforcement(self, timestamp: float) -> None:
         """Conclude the current reinforcer delivery and return to RUNNING."""
@@ -295,8 +268,6 @@ class Session:
                     self._last_reinforcement_time_per[op] = timestamp
                     self._last_reinforcement_responses_per[op] = self._component_responses[op]
             self._last_reinforced_operandum = None
-            self._pending_trigger_timestamp = None
-            self._pending_reinforcer_event = None
             self._transition_to(SessionState.RUNNING, timestamp)
             # Re-evaluate the exit condition immediately so callers do not
             # need to issue an extra response/tick to discover that the
@@ -315,9 +286,9 @@ class Session:
             return 0.0
 
         # reinforcement_history is append-sorted ascending by timestamp.
-        # Clamp the upper bound to current_time symmetrically with the
-        # effective-rate path (a refined pending reinforcer could sit past
-        # current_time; we don't want to count it here).
+        # Clamp the upper bound to current_time, as the windowed effective
+        # rate does, so that asking about an earlier time does not count
+        # later reinforcers.
         hi = bisect_right(
             self.reinforcement_history, (current_time, float("inf"))
         )
