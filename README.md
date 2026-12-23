@@ -13,15 +13,13 @@ Notes for AI coding agents are in [AGENTS.md](AGENTS.md).
 ## Installation
 
 
-Python 3.11 or newer. experiment-core is not on PyPI yet. Install it from GitHub together with the OperantKit packages it needs:
+Python 3.11 or newer. Install from PyPI. The distribution is named `operantkit-experiment-core`; the import name is `experiment_core`. (`experiment-core` on PyPI is an unrelated project.) The OperantKit packages it needs are installed with it:
 
 ```bash
-# Until the PyPI release, install from GitHub together with its OperantKit dependencies.
-G=git+https://github.com/OperantKit
-pip install $G/contingency-dsl-py $G/contingency-py $G/session-recorder $G/experiment-core
+pip install operantkit-experiment-core
 ```
 
-pip resolves the dependencies between them, and `pip check` reports nothing. No third-party packages are needed.
+No third-party packages are needed.
 
 ## Example
 
@@ -69,7 +67,7 @@ experiment-core does not implement schedules (they come from contingency-py), wr
 
 ## Limitations
 
-- Not on PyPI yet, and the API can still change.
+- The API can still change.
 - `renewal_index` and `RenewalExperiment.predict_renewal` are computed from the similarity of the context feature vectors alone: `sim(test, acquisition) - sim(test, extinction)`. They are a model of the design, not a measure computed from response data.
 - There is no loader for an experiment protocol written as a file; the session is built in Python.
 - The schedule must receive non-decreasing timestamps, and one `Session` serves one subject in one session.
@@ -79,9 +77,7 @@ experiment-core does not implement schedules (they come from contingency-py), wr
 ```bash
 git clone https://github.com/OperantKit/experiment-core && cd experiment-core
 python -m venv .venv
-G=git+https://github.com/OperantKit
-.venv/bin/python -m pip install --no-deps $G/contingency-dsl-py $G/contingency-py $G/session-recorder -e .
-.venv/bin/python -m pip install pytest pytest-cov
+.venv/bin/python -m pip install -e ".[test]"
 .venv/bin/pytest
 ```
 

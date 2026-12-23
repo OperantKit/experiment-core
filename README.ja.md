@@ -13,15 +13,13 @@ AI のコーディングエージェント向けの案内は [AGENTS.md](AGENTS.
 ## インストール
 
 
-Python 3.11 以上が必要です。experiment-core はまだ PyPI に登録されていません。本体と、必要な OperantKit のパッケージを一緒に GitHub から入れます。
+Python 3.11 以上が必要です。PyPI から入れます。配布名は `operantkit-experiment-core`、import 名は `experiment_core` です（PyPI の `experiment-core` は無関係の別のパッケージです）。必要な OperantKit のパッケージも一緒に入ります。
 
 ```bash
-# PyPI に公開されるまでは、OperantKit の依存と一緒に GitHub から入れる。
-G=git+https://github.com/OperantKit
-pip install $G/contingency-dsl-py $G/contingency-py $G/session-recorder $G/experiment-core
+pip install operantkit-experiment-core
 ```
 
-依存は pip が解決するので、`pip check` は何も報告しません。OperantKit 以外のパッケージは要りません。
+OperantKit 以外のパッケージは要りません。
 
 ## 例
 
@@ -69,7 +67,7 @@ experiment-core はスケジュールを実装しません (contingency-py が�
 
 ## 制限
 
-- まだ PyPI に登録されておらず、API は変わることがあります。
+- API は変わることがあります。
 - `renewal_index` と `RenewalExperiment.predict_renewal` は、文脈の特徴ベクトルの類似度だけから `sim(test, acquisition) - sim(test, extinction)` として計算します。実験計画のモデルであって、反応のデータから計算する指標ではありません。
 - ファイルに書いた実験プロトコルを読み込む機能はありません。セッションは Python で組み立てます。
 - スケジュールに渡す時刻は減ってはいけません。1 つの `Session` は 1 個体の 1 セッションに使います。
@@ -79,9 +77,7 @@ experiment-core はスケジュールを実装しません (contingency-py が�
 ```bash
 git clone https://github.com/OperantKit/experiment-core && cd experiment-core
 python -m venv .venv
-G=git+https://github.com/OperantKit
-.venv/bin/python -m pip install --no-deps $G/contingency-dsl-py $G/contingency-py $G/session-recorder -e .
-.venv/bin/python -m pip install pytest pytest-cov
+.venv/bin/python -m pip install -e ".[test]"
 .venv/bin/pytest
 ```
 
