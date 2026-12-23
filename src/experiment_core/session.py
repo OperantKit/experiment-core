@@ -34,18 +34,6 @@ def _is_contingency_concurrent(schedule: object) -> bool:
     return hasattr(schedule, "components") and hasattr(schedule, "step")
 
 
-def _step_satisfied(
-    schedule: Schedule,
-    now: float,
-    is_new_response: bool,
-    operandum: str = "main",
-) -> bool:
-    """Drive a single :meth:`contingency.Schedule.step` and return ``reinforced``."""
-    event = _CResponseEvent(time=now, operandum=operandum) if is_new_response else None
-    outcome = schedule.step(now, event)
-    return bool(outcome.reinforced)
-
-
 class Session:
     """Reinforcement session driver.
 
@@ -53,6 +41,10 @@ class Session:
     or compound :class:`contingency.schedules.concurrent.Concurrent`.
     Single-operandum callers drive the session with :meth:`update`;
     concurrent callers use :meth:`handle_response_on`.
+
+    The schedule is stepped with the seconds since :meth:`start`, because
+    schedules such as FI, VI and RI time their first interval from 0. The
+    events keep the timestamps of the caller.
     """
 
     def __init__(
@@ -223,19 +215,23 @@ class Session:
             ]
             op_key = self._pending_response_operandum
             self._pending_response_operandum = None
-            reinforced = _step_satisfied(
-                self.schedule,
-                timestamp,
-                is_new_response,
-                operandum=op_key or "main",
-            )
+            reinforced = self._step_schedule(timestamp, is_new_response, operandum=op_key or "main")
             idx = self._last_intended_operandum if reinforced else None
             if idx is not None:
                 self._start_reinforcement(timestamp, operandum=idx)
             return
 
-        if _step_satisfied(self.schedule, timestamp, is_new_response):
+        if self._step_schedule(timestamp, is_new_response):
             self._start_reinforcement(timestamp, operandum=None)
+
+    def _step_schedule(
+        self, timestamp: float, is_new_response: bool, operandum: str = "main"
+    ) -> bool:
+        """Step the schedule at the time since the start; return ``reinforced``."""
+        assert self.start_time is not None  # set on the way to RUNNING
+        elapsed = timestamp - self.start_time
+        event = _CResponseEvent(time=elapsed, operandum=operandum) if is_new_response else None
+        return bool(self.schedule.step(elapsed, event).reinforced)
 
     def _start_reinforcement(self, timestamp: float, operandum: int | None) -> None:
         trigger_ts = self.observation.timestamp_of_triggering_response

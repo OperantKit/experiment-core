@@ -15,6 +15,7 @@ For a callback-style driver with sinks (`tee(InMemorySink(), OklSink(...))`) use
 
 - Reinforcer delivery is a state (`REINFORCING`) with its own start and end events, not an instantaneous flag; the schedule is not stepped while a reinforcer is being delivered.
 - Exit conditions (`ReinforcementCountExit`, `TimeLimitExit`) are evaluated on every update and end the session with a `StateChangeEvent` to `FINISHED`.
+- The schedule is stepped with the seconds since `start(timestamp)`, not with the raw timestamps, so any clock will do; a schedule object of your own sees that elapsed time in `now` and `event.time`.
 - Each `ReinforcerStartEvent` carries a `potency` computed from the delay between the triggering response and delivery (`DelayFunction`, exponential decay `exp(-k * delay)`, slower when the delay is signaled).
 - Concurrent schedules map an integer operandum index to the component key (`"c0"`, `"c1"`, ...) and keep per-operandum response counts.
 - Events are plain dataclasses; `event_to_dict` gives a JSON-ready dict, and any object with `emit(event)` is an `EventSink`.

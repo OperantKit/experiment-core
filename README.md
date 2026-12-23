@@ -6,6 +6,7 @@ experiment-core puts a session around a reinforcement schedule: it starts the se
 
 - **Reinforcer delivery takes time.** The session enters a reinforcing state with a start event and leaves it with an end event; responses during delivery do not advance the schedule. They are still recorded (between the start and end events), and the response requirement counts again from the end of delivery.
 - **Exit conditions** (a number of reinforcers, or a time limit) are checked on every update.
+- **The session may start at any clock reading.** Events keep the times you pass in, and the schedule is stepped with the seconds since `start`, so an FI, VI or RI interval is timed from the start of the session.
 - **Every event is plain data** that can be written to a file, sent to a viewer, or checked in a test.
 
 Notes for AI coding agents are in [AGENTS.md](AGENTS.md).
