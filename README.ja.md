@@ -2,9 +2,9 @@
 
 :gb: [English README](README.md)
 
-experiment-core は、強化スケジュールのまわりにセッションを組み立てます。セッションを始め、反応ごとにスケジュールを進め、強化子を提示しているあいだはセッションを待たせ、終了条件を満たしたらセッションを終え、そのすべてを型の決まったイベントとして記録します。実験文脈と、ABA・AAB・ABC のリニューアルの実験計画のモデルも持ちます。[OperantKit](https://github.com/OperantKit) の中では、スケジュールエンジン [contingency-py](https://github.com/OperantKit/contingency-py) と、セッションを動かす・記録するパッケージ ([session-runner](https://github.com/OperantKit/session-runner)、[session-recorder](https://github.com/OperantKit/session-recorder)) のあいだに位置します。
+experiment-core は、強化スケジュールのまわりにセッションを組み立てます。セッションを始め、反応ごとにスケジュールを進め、強化子を提示しているあいだはセッションを待たせ、終了条件を満たしたらセッションを終え、セッションの経過 (状態の変化と、強化子ごとの開始と終了) を型の決まったイベントとして記録します。実験文脈と、ABA・AAB・ABC のリニューアルの実験計画のモデルも持ちます。[OperantKit](https://github.com/OperantKit) の中では、スケジュールエンジン [contingency-py](https://github.com/OperantKit/contingency-py) と、セッションを動かす・記録するパッケージ ([session-runner](https://github.com/OperantKit/session-runner)、[session-recorder](https://github.com/OperantKit/session-recorder)) のあいだに位置します。
 
-- **強化子の提示には時間がかかります。** セッションは開始イベントとともに強化中の状態に入り、終了イベントとともにそこを出ます。提示中の反応ではスケジュールは進みません。その反応も記録には残り (開始イベントと終了イベントのあいだに並びます)、反応の要件は提示が終わってから数え直します。
+- **強化子の提示には時間がかかります。** セッションは開始イベントとともに強化中の状態に入り、終了イベントとともにそこを出ます。提示中の反応ではスケジュールは進まず、反応の要件は提示が終わってから数え直します。`Session` 自身は反応を記録しません。[session-runner](https://github.com/OperantKit/session-runner) が反応ごとの `ResponseEvent` を同じイベントの記録と sink に書くので、提示中の反応は開始イベントと終了イベントのあいだに並びます。
 - **終了条件**(強化子の回数、または制限時間) を更新のたびに確かめます。
 - **セッションは時計がどの値のときに始めてもかまいません。** イベントには渡した時刻がそのまま残り、スケジュールには `start` からの秒数を渡します。FI、VI、RI の最初の間隔は、セッションの開始から数えます。
 - **イベントはすべて素のデータです。** ファイルに書く、表示器に送る、テストで確かめる、のいずれにも使えます。
@@ -47,7 +47,7 @@ print([(type(e).__name__, e.timestamp) for e in session.events if not isinstance
 #  ('ReinforcerStartEvent', 7.0), ('ReinforcerEndEvent', 8.0)]
 ```
 
-同じイベントを、起きたそばからファイルや実時間の表示器に送るには、[session-runner](https://github.com/OperantKit/session-runner) でセッションを動かします。
+上の記録に `ResponseEvent` はありません。`Session.events` に入るのは、状態の変化と強化子の開始・終了だけです。反応も 1 件ずつ記録し、イベントを起きたそばからファイルや実時間の表示器に送るには、[session-runner](https://github.com/OperantKit/session-runner) でセッションを動かし、sink はそちらに渡します (`SessionRunner(config, sink=InMemorySink())` の形。[Example](https://github.com/OperantKit/session-runner#example) を参照)。`Session` 自身は sink を受け取りません。
 
 ## 含まれるもの
 
@@ -57,7 +57,7 @@ print([(type(e).__name__, e.timestamp) for e in session.events if not isinstance
 | `delay` | 遅延した強化子の効力 `exp(-k * delay)`。遅延に信号があるときは `k` を小さくします。各 `ReinforcerStartEvent` に記録されます | `DelayFunction` |
 | `exit_condition` | セッションをいつ終えるか | `ExitCondition`、`ReinforcementCountExit`、`TimeLimitExit` |
 | `events` | セッションの状態とイベント ([session-recorder](https://github.com/OperantKit/session-recorder) が定め、ここから同じものを出し直します) | `SessionState`、`ResponseEvent`、`ReinforcerStartEvent`、`ReinforcerEndEvent`、`StateChangeEvent`、`SessionEvent` |
-| `sink` | `emit(event)` を持つものなら何でもイベントを受け取れます。`event_to_dict` は JSON にできる dict を返します | `EventSink`、`InMemorySink`、`event_to_dict` |
+| `sink` | `emit(event)` を持つものなら何でもイベントを受け取れます。session-runner の `SessionRunner(config, sink=...)` に渡します。`event_to_dict` は JSON にできる dict を返します | `EventSink`、`InMemorySink`、`event_to_dict` |
 | `context` | 実験文脈。背景刺激を名前つきの特徴の強さで表し、コサイン類似度で比べます | `ExperimentContext` |
 | `renewal` | ABA・AAB・ABC のリニューアルの実験計画 (Bouton & Bolles, 1979; Bouton, 2004) | `RenewalParadigm`、`ContextualSession`、`RenewalExperiment`、`PhaseRecord`、`PhaseResult`、`renewal_index` |
 | `clock` | シミュレーション用の仮想の時計と、実時間の時計 | `Clock`、`VirtualClock`、`RealtimeClock` |

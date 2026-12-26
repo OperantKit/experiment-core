@@ -2,9 +2,9 @@
 
 :jp: [日本語版 README](README.ja.md)
 
-experiment-core puts a session around a reinforcement schedule: it starts the session, steps the schedule with each response, holds the session while a reinforcer is being delivered, ends the session when an exit condition is met, and records everything as typed events. It also models experimental contexts and ABA, AAB, and ABC renewal designs. Within [OperantKit](https://github.com/OperantKit) it sits between the schedule engine [contingency-py](https://github.com/OperantKit/contingency-py) and the session drivers and recorders ([session-runner](https://github.com/OperantKit/session-runner), [session-recorder](https://github.com/OperantKit/session-recorder)).
+experiment-core puts a session around a reinforcement schedule: it starts the session, steps the schedule with each response, holds the session while a reinforcer is being delivered, ends the session when an exit condition is met, and records the course of the session as typed events: state changes and the start and end of each reinforcer. It also models experimental contexts and ABA, AAB, and ABC renewal designs. Within [OperantKit](https://github.com/OperantKit) it sits between the schedule engine [contingency-py](https://github.com/OperantKit/contingency-py) and the session drivers and recorders ([session-runner](https://github.com/OperantKit/session-runner), [session-recorder](https://github.com/OperantKit/session-recorder)).
 
-- **Reinforcer delivery takes time.** The session enters a reinforcing state with a start event and leaves it with an end event; responses during delivery do not advance the schedule. They are still recorded (between the start and end events), and the response requirement counts again from the end of delivery.
+- **Reinforcer delivery takes time.** The session enters a reinforcing state with a start event and leaves it with an end event; responses during delivery do not advance the schedule, and the response requirement counts again from the end of delivery. `Session` does not record responses; [session-runner](https://github.com/OperantKit/session-runner) writes a `ResponseEvent` for each response into the same event log and sinks, so a response during delivery sits between the start and end events.
 - **Exit conditions** (a number of reinforcers, or a time limit) are checked on every update.
 - **The session may start at any clock reading.** Events keep the times you pass in, and the schedule is stepped with the seconds since `start`, so an FI, VI or RI interval is timed from the start of the session.
 - **Every event is plain data** that can be written to a file, sent to a viewer, or checked in a test.
@@ -47,7 +47,7 @@ print([(type(e).__name__, e.timestamp) for e in session.events if not isinstance
 #  ('ReinforcerStartEvent', 7.0), ('ReinforcerEndEvent', 8.0)]
 ```
 
-To send the same events to a file or a live viewer as they happen, drive the session with [session-runner](https://github.com/OperantKit/session-runner).
+The log above has no `ResponseEvent`: `Session.events` holds only state changes and reinforcer starts and ends. To record each response as well, and to send the events to a file or a live viewer as they happen, drive the session with [session-runner](https://github.com/OperantKit/session-runner) and pass the sink to it, as in `SessionRunner(config, sink=InMemorySink())` (see its [Example](https://github.com/OperantKit/session-runner#example)). `Session` itself takes no sink.
 
 ## What is included
 
@@ -57,7 +57,7 @@ To send the same events to a file or a live viewer as they happen, drive the ses
 | `delay` | The potency of a delayed reinforcer, `exp(-k * delay)`, with a smaller `k` when the delay is signaled; recorded on each `ReinforcerStartEvent` | `DelayFunction` |
 | `exit_condition` | When the session ends | `ExitCondition`, `ReinforcementCountExit`, `TimeLimitExit` |
 | `events` | Session states and events (defined in [session-recorder](https://github.com/OperantKit/session-recorder) and re-exported here; the same objects) | `SessionState`, `ResponseEvent`, `ReinforcerStartEvent`, `ReinforcerEndEvent`, `StateChangeEvent`, `SessionEvent` |
-| `sink` | Anything with `emit(event)` receives events; `event_to_dict` gives a JSON-ready dict | `EventSink`, `InMemorySink`, `event_to_dict` |
+| `sink` | Anything with `emit(event)` can receive events; pass it to session-runner's `SessionRunner(config, sink=...)`. `event_to_dict` gives a JSON-ready dict | `EventSink`, `InMemorySink`, `event_to_dict` |
 | `context` | An experimental context: the background stimuli as named feature intensities, compared by cosine similarity | `ExperimentContext` |
 | `renewal` | ABA, AAB, and ABC renewal designs (Bouton & Bolles, 1979; Bouton, 2004) | `RenewalParadigm`, `ContextualSession`, `RenewalExperiment`, `PhaseRecord`, `PhaseResult`, `renewal_index` |
 | `clock` | A virtual clock for simulations and a real-time clock | `Clock`, `VirtualClock`, `RealtimeClock` |

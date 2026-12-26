@@ -60,3 +60,31 @@ def test_readme_examples_run(name: str, tmp_path: Path, monkeypatch: pytest.Monk
         for index, block in enumerate(blocks):
             exec(compile(block, f"{name}#{index}", "exec"), namespace)
     assert out.getvalue().splitlines() == expected
+
+
+@pytest.mark.parametrize("name", READMES)
+def test_readme_example_session_events_hold_no_responses(
+    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The README says ``Session.events`` holds state changes and reinforcer starts
+    and ends only; response lines are written by session-runner."""
+    from experiment_core import (
+        ReinforcerEndEvent,
+        ReinforcerStartEvent,
+        Session,
+        StateChangeEvent,
+    )
+
+    monkeypatch.chdir(tmp_path)
+    namespace: dict[str, object] = {}
+    with contextlib.redirect_stdout(io.StringIO()):
+        for index, block in enumerate(_blocks(name)):
+            exec(compile(block, f"{name}#{index}", "exec"), namespace)
+    session = namespace["session"]
+    assert isinstance(session, Session)
+    assert session.events
+    assert {type(e) for e in session.events} == {
+        StateChangeEvent,
+        ReinforcerStartEvent,
+        ReinforcerEndEvent,
+    }
