@@ -91,14 +91,14 @@ def test_readme_example_session_events_hold_no_responses(
 
 
 _START_EVENT_RULE = {
-    "README.md": "Advancing the clock during delivery (`update` with no new response) changes neither its `timestamp` nor its `potency`.",
-    "README.ja.md": "提示中に時刻だけを進めても (新しい反応の無い `update`)、`timestamp` と `potency` は変わりません。",
+    "docs/en/session.md": "Advancing the clock during delivery (`update` with no new response) changes neither its `timestamp` nor its `potency`.",
+    "docs/ja/session.md": "提示中に時刻だけを進めても (新しい反応の無い `update`)、`timestamp` と `potency` は変わりません。",
 }
 
 
-@pytest.mark.parametrize("name", READMES)
-def test_readme_rule_for_the_start_event_during_delivery(name: str) -> None:
-    """The README states the rule in one sentence, and ``Session`` follows it."""
+@pytest.mark.parametrize("name", list(_START_EVENT_RULE))
+def test_docs_rule_for_the_start_event_during_delivery(name: str) -> None:
+    """The page states the rule in one sentence, and ``Session`` follows it."""
     from contingency import from_dsl
     from contingency_dsl import parse
 

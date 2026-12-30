@@ -2,30 +2,29 @@
 
 :jp: [日本語版 README](README.ja.md)
 
-experiment-core puts a session around a reinforcement schedule: it starts the session, steps the schedule with each response, holds the session while a reinforcer is being delivered, ends the session when an exit condition is met, and records the course of the session as typed events: state changes and the start and end of each reinforcer. It also models experimental contexts and ABA, AAB, and ABC renewal designs. Within [OperantKit](https://github.com/OperantKit) it sits between the schedule engine [contingency-py](https://github.com/OperantKit/contingency-py) and the session drivers and recorders ([session-runner](https://github.com/OperantKit/session-runner), [session-recorder](https://github.com/OperantKit/session-recorder)).
+**A state machine for sessions of reinforcement.**
 
-- **Reinforcer delivery takes time.** The session enters a reinforcing state with a start event and leaves it with an end event; responses during delivery do not advance the schedule, and the response requirement counts again from the end of delivery. `Session` does not record responses; [session-runner](https://github.com/OperantKit/session-runner) writes a `ResponseEvent` for each response into the same event log and sinks, so a response during delivery sits between the start and end events.
-- **A reinforcer's start event is final once recorded.** Advancing the clock during delivery (`update` with no new response) changes neither its `timestamp` nor its `potency`. There is no way yet for the caller to pass in a delay between a response and the delivery of its reinforcer.
-- **Exit conditions** (a number of reinforcers, or a time limit) are checked on every update.
-- **The session may start at any clock reading.** Events keep the times you pass in, and the schedule is stepped with the seconds since `start`, so an FI, VI or RI interval is timed from the start of the session.
-- **Every event is plain data** that can be written to a file, sent to a viewer, or checked in a test.
+It gives the decisions of a schedule a beginning, reinforcer deliveries, and an end. The delivery of a reinforcer is a state that lasts for a time, and every change is kept as a sequence of events.
 
-Notes for AI coding agents are in [AGENTS.md](AGENTS.md).
-
-## Installation
-
-
-Python 3.11 or newer. Install from PyPI. The distribution is named `operantkit-experiment-core`; the import name is `experiment_core`. (`experiment-core` on PyPI is an unrelated project.) The OperantKit packages it needs are installed with it:
-
-```bash
-pip install operantkit-experiment-core
+```text
+IDLE → RUNNING ⇄ REINFORCING
+          ↓
+       FINISHED
 ```
 
-No third-party packages are needed.
+## Guarantees
 
-## Example
+| Property | Statement |
+|---|---|
+| **Isolated delivery** | Responses during a reinforcer are not passed to the schedule. The response requirement starts again from the end of delivery. |
+| **Final events** | The start of a reinforcer, once recorded, does not change as time advances. |
+| **Independence of origin** | The schedule receives seconds since the start of the session. Its decisions do not depend on the value at which the clock starts. |
+| **Prompt ending** | The exit condition is evaluated at every update and when the delivery of a reinforcer ends. |
+| **External time** | A session reads no clock. Time is an input. |
 
-Compile a [contingency-dsl](https://github.com/OperantKit/contingency-dsl) expression, run it as a session that ends after two reinforcers, and read the event log:
+The transitions are set out in full in [How a session goes](docs/en/session.md).
+
+## Interface
 
 ```python
 from contingency_dsl import parse
@@ -48,47 +47,55 @@ print([(type(e).__name__, e.timestamp) for e in session.events if not isinstance
 #  ('ReinforcerStartEvent', 7.0), ('ReinforcerEndEvent', 8.0)]
 ```
 
-The log above has no `ResponseEvent`: `Session.events` holds only state changes and reinforcer starts and ends. To record each response as well, and to send the events to a file or a live viewer as they happen, drive the session with [session-runner](https://github.com/OperantKit/session-runner) and pass the sink to it, as in `SessionRunner(config, sink=InMemorySink())` (see its [Example](https://github.com/OperantKit/session-runner#example)). `Session` itself takes no sink.
+`Session` keeps state changes and the starts and ends of reinforcers. Driving a session so that each response is recorded is the work of [session-runner](https://github.com/OperantKit/session-runner).
 
-## What is included
+| Element | Role |
+|---|---|
+| `ReinforcementCountExit`, `TimeLimitExit` | Exit conditions |
+| `EventSink`, `InMemorySink` | The contract of a receiver of events, and one implementation |
+| `VirtualClock`, `RealtimeClock` | A simulated clock and a real-time clock |
+| `ExperimentContext` | An experimental context, as strengths of background stimuli |
+| `RenewalExperiment` | ABA, AAB, and ABC renewal designs |
 
-| Module | What it does | Exports |
-|---|---|---|
-| `session` | The session: states IDLE → RUNNING → REINFORCING → FINISHED, the event log, per-operandum counts under concurrent schedules (`handle_response_on(index, timestamp)`), reinforcement rate, and behavioral momentum as reinforcement rate raised to a sensitivity exponent (Nevin, 1992) | `Session` |
-| `delay` | The potency of a delayed reinforcer, `exp(-k * delay)`, with a smaller `k` when the delay is signaled. Each `ReinforcerStartEvent` records the unsignaled value for the time from the last response to the start of the reinforcer, so it is 1.0 when a response produces the reinforcer. Responses during delivery are not used, and before any response the time is counted from 0 | `DelayFunction` |
-| `exit_condition` | When the session ends | `ExitCondition`, `ReinforcementCountExit`, `TimeLimitExit` |
-| `events` | Session states and events (defined in [session-recorder](https://github.com/OperantKit/session-recorder) and re-exported here; the same objects) | `SessionState`, `ResponseEvent`, `ReinforcerStartEvent`, `ReinforcerEndEvent`, `StateChangeEvent`, `SessionEvent` |
-| `sink` | Anything with `emit(event)` can receive events; pass it to session-runner's `SessionRunner(config, sink=...)`. `event_to_dict` gives a JSON-ready dict | `EventSink`, `InMemorySink`, `event_to_dict` |
-| `context` | An experimental context: the background stimuli as named feature intensities, compared by cosine similarity | `ExperimentContext` |
-| `renewal` | ABA, AAB, and ABC renewal designs (Bouton & Bolles, 1979; Bouton, 2004) | `RenewalParadigm`, `ContextualSession`, `RenewalExperiment`, `PhaseRecord`, `PhaseResult`, `renewal_index` |
-| `clock` | A virtual clock for simulations and a real-time clock | `Clock`, `VirtualClock`, `RealtimeClock` |
-| `observation` | A snapshot of the session state (response counts, times since the last reinforcer) passed to schedule predicates | `Observation` |
-| `protocols` | The schedule interface, an alias of `contingency.Schedule` | `Schedule` |
+[All public names](docs/en/session.md#modules)
 
-experiment-core does not implement schedules (they come from contingency-py), write log files (session-recorder), or talk to hardware ([experiment-io](https://github.com/OperantKit/experiment-io)).
+## Installation
 
-## Limitations
-
-- The API can still change.
-- `renewal_index` and `RenewalExperiment.predict_renewal` are computed from the similarity of the context feature vectors alone: `sim(test, acquisition) - sim(test, extinction)`. They are a model of the design, not a measure computed from response data.
-- There is no loader for an experiment protocol written as a file; the session is built in Python.
-- The schedule must receive non-decreasing timestamps, and one `Session` serves one subject in one session.
-
-## Development
+Python 3.11 or newer is required.
 
 ```bash
-git clone https://github.com/OperantKit/experiment-core && cd experiment-core
-python -m venv .venv
-.venv/bin/python -m pip install -e ".[test]"
-.venv/bin/pytest
+pip install operantkit-experiment-core
 ```
 
-## References
+The import name is `experiment_core`. The PyPI package `experiment-core` is a different project.
 
-- Bouton, M. E. (2004). Context and behavioral processes in extinction. *Learning & Memory*, 11(5), 485–494. https://doi.org/10.1101/lm.78804
-- Bouton, M. E., & Bolles, R. C. (1979). Contextual control of the extinction of conditioned fear. *Learning and Motivation*, 10(4), 445–466. https://doi.org/10.1016/0023-9690(79)90057-2
-- Nevin, J. A. (1992). An integrative model for the study of behavioral momentum. *Journal of the Experimental Analysis of Behavior*, 57(3), 301–316. https://doi.org/10.1901/jeab.1992.57-301
+## Scope
 
-## License
+- Deciding reinforcement, device input and output, and recording to a file lie outside this package.
+- One `Session` corresponds to one session of one subject. The times passed to it must not decrease.
+- The renewal index is computed from the similarity of contexts. It uses no response data. [Computation](docs/en/session.md#renewal-indices)
+- The API is not stable.
 
-MIT. See [LICENSE](LICENSE).
+## Position
+
+| Layer | Package |
+|---|---|
+| Deciding reinforcement | [contingency-py](https://github.com/OperantKit/contingency-py) |
+| **State of a session** | **experiment-core** |
+| Driving a session | [session-runner](https://github.com/OperantKit/session-runner) |
+| Device input and output | [experiment-io](https://github.com/OperantKit/experiment-io) |
+| Recording | [session-recorder](https://github.com/OperantKit/session-recorder) |
+
+## Verification
+
+```bash
+pip install -e ".[test]"
+pytest
+```
+
+## Documents
+
+- [How a session goes, and the modules](docs/en/session.md)
+- [Notes for AI coding agents](AGENTS.md)
+
+MIT License. [LICENSE](LICENSE)

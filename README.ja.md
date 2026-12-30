@@ -2,30 +2,29 @@
 
 :gb: [English README](README.md)
 
-experiment-core は、強化スケジュールのまわりにセッションを組み立てます。セッションを始め、反応ごとにスケジュールを進め、強化子を提示しているあいだはセッションを待たせ、終了条件を満たしたらセッションを終え、セッションの経過 (状態の変化と、強化子ごとの開始と終了) を型の決まったイベントとして記録します。実験文脈と、ABA・AAB・ABC のリニューアルの実験計画のモデルも持ちます。[OperantKit](https://github.com/OperantKit) の中では、スケジュールエンジン [contingency-py](https://github.com/OperantKit/contingency-py) と、セッションを動かす・記録するパッケージ ([session-runner](https://github.com/OperantKit/session-runner)、[session-recorder](https://github.com/OperantKit/session-recorder)) のあいだに位置します。
+**強化のセッションの状態機械。**
 
-- **強化子の提示には時間がかかります。** セッションは開始イベントとともに強化中の状態に入り、終了イベントとともにそこを出ます。提示中の反応ではスケジュールは進まず、反応の要件は提示が終わってから数え直します。`Session` 自身は反応を記録しません。[session-runner](https://github.com/OperantKit/session-runner) が反応ごとの `ResponseEvent` を同じイベントの記録と sink に書くので、提示中の反応は開始イベントと終了イベントのあいだに並びます。
-- **強化子の開始イベントは、記録した時点で確定します。** 提示中に時刻だけを進めても (新しい反応の無い `update`)、`timestamp` と `potency` は変わりません。反応から強化子の提示までの遅れを、呼ぶ側から渡して記録する口はまだありません。
-- **終了条件**(強化子の回数、または制限時間) を更新のたびに確かめます。
-- **セッションは時計がどの値のときに始めてもかまいません。** イベントには渡した時刻がそのまま残り、スケジュールには `start` からの秒数を渡します。FI、VI、RI の最初の間隔は、セッションの開始から数えます。
-- **イベントはすべて素のデータです。** ファイルに書く、表示器に送る、テストで確かめる、のいずれにも使えます。
+スケジュールの判定に、セッションの始まり・強化子の提示・終わりを与える。強化子の提示を時間の幅を持つ状態として扱い、起きた変化を出来事の列として残す。
 
-AI のコーディングエージェント向けの案内は [AGENTS.md](AGENTS.md) にあります。
-
-## インストール
-
-
-Python 3.11 以上が必要です。PyPI から入れます。配布名は `operantkit-experiment-core`、import 名は `experiment_core` です（PyPI の `experiment-core` は無関係の別のパッケージです）。必要な OperantKit のパッケージも一緒に入ります。
-
-```bash
-pip install operantkit-experiment-core
+```text
+IDLE → RUNNING ⇄ REINFORCING
+          ↓
+       FINISHED
 ```
 
-OperantKit 以外のパッケージは要りません。
+## 保証
 
-## 例
+| 性質 | 内容 |
+|---|---|
+| **提示中の隔離** | 強化子の提示中の反応は、スケジュールに渡さない。反応の要件は、提示の終わりから数え直す。 |
+| **出来事の確定** | 記録した強化子の開始は、その後に時刻が進んでも変わらない。 |
+| **始点からの独立** | スケジュールには、セッションの始まりからの秒数を渡す。時計がどの値で始まっても、判定は変わらない。 |
+| **終了の即時性** | 終了条件は、更新のたびと、強化子の提示が終わった時に評価する。 |
+| **時刻の外在性** | セッションは時計を読まない。時刻は入力である。 |
 
-[contingency-dsl](https://github.com/OperantKit/contingency-dsl) の式を組み立て、強化子 2 回で終わるセッションとして動かし、イベントの記録を読みます。
+状態の遷移の全文は[セッションの進み方](docs/ja/session.md)に定める。
+
+## インタフェース
 
 ```python
 from contingency_dsl import parse
@@ -37,7 +36,7 @@ session.start(0.0)
 responses = 0
 for t in range(1, 11):  # 1 秒に 1 反応
     if session.state is SessionState.REINFORCING:
-        session.end_reinforcement(float(t))  # 1 秒間の強化子への接近が終わる
+        session.end_reinforcement(float(t))  # 1 秒間の強化子の提示が終わる
         continue
     responses += 1
     session.update(float(t), responses)
@@ -48,47 +47,55 @@ print([(type(e).__name__, e.timestamp) for e in session.events if not isinstance
 #  ('ReinforcerStartEvent', 7.0), ('ReinforcerEndEvent', 8.0)]
 ```
 
-上の記録に `ResponseEvent` はありません。`Session.events` に入るのは、状態の変化と強化子の開始・終了だけです。反応も 1 件ずつ記録し、イベントを起きたそばからファイルや実時間の表示器に送るには、[session-runner](https://github.com/OperantKit/session-runner) でセッションを動かし、sink はそちらに渡します (`SessionRunner(config, sink=InMemorySink())` の形。[Example](https://github.com/OperantKit/session-runner#example) を参照)。`Session` 自身は sink を受け取りません。
+`Session` が残すのは、状態の変化と強化子の開始・終了である。反応を 1 件ずつ残す進行は [session-runner](https://github.com/OperantKit/session-runner) が担う。
 
-## 含まれるもの
+| 要素 | 役割 |
+|---|---|
+| `ReinforcementCountExit`、`TimeLimitExit` | 終了条件 |
+| `EventSink`、`InMemorySink` | 出来事の受け手の契約と、その実装の 1 つ |
+| `VirtualClock`、`RealtimeClock` | 模擬の時計と実時間の時計 |
+| `ExperimentContext` | 背景刺激の強さで表した実験の文脈 |
+| `RenewalExperiment` | ABA・AAB・ABC の復元の計画 |
 
-| モジュール | 役目 | 公開する名前 |
-|---|---|---|
-| `session` | セッション本体。状態 IDLE → RUNNING → REINFORCING → FINISHED、イベントの記録、並立スケジュールでのオペランダムごとの反応数 (`handle_response_on(index, timestamp)`)、強化率、強化率を感度の指数で累乗した行動モメンタム (Nevin, 1992) | `Session` |
-| `delay` | 遅延した強化子の効力 `exp(-k * delay)`。遅延に信号があるときは `k` を小さくします。各 `ReinforcerStartEvent` には、最後の反応から強化子の開始までの時間を信号なしの遅延として計算した値が記録されます。反応が強化子を生じさせたときは 1.0 です。提示中の反応は使わず、まだ反応が無いときは時刻 0 から数えます | `DelayFunction` |
-| `exit_condition` | セッションをいつ終えるか | `ExitCondition`、`ReinforcementCountExit`、`TimeLimitExit` |
-| `events` | セッションの状態とイベント ([session-recorder](https://github.com/OperantKit/session-recorder) が定め、ここから同じものを出し直します) | `SessionState`、`ResponseEvent`、`ReinforcerStartEvent`、`ReinforcerEndEvent`、`StateChangeEvent`、`SessionEvent` |
-| `sink` | `emit(event)` を持つものなら何でもイベントを受け取れます。session-runner の `SessionRunner(config, sink=...)` に渡します。`event_to_dict` は JSON にできる dict を返します | `EventSink`、`InMemorySink`、`event_to_dict` |
-| `context` | 実験文脈。背景刺激を名前つきの特徴の強さで表し、コサイン類似度で比べます | `ExperimentContext` |
-| `renewal` | ABA・AAB・ABC のリニューアルの実験計画 (Bouton & Bolles, 1979; Bouton, 2004) | `RenewalParadigm`、`ContextualSession`、`RenewalExperiment`、`PhaseRecord`、`PhaseResult`、`renewal_index` |
-| `clock` | シミュレーション用の仮想の時計と、実時間の時計 | `Clock`、`VirtualClock`、`RealtimeClock` |
-| `observation` | スケジュールの判定に渡すセッションの状態のスナップショット (反応数、直前の強化子からの時間) | `Observation` |
-| `protocols` | スケジュールのインタフェース。`contingency.Schedule` の別名です | `Schedule` |
+[公開する名前の一覧](docs/ja/session.md#モジュール)
 
-experiment-core はスケジュールを実装しません (contingency-py が持ちます)。ログファイルも書きません (session-recorder)。ハードウェアともやりとりしません ([experiment-io](https://github.com/OperantKit/experiment-io))。
+## 導入
 
-## 制限
-
-- API は変わることがあります。
-- `renewal_index` と `RenewalExperiment.predict_renewal` は、文脈の特徴ベクトルの類似度だけから `sim(test, acquisition) - sim(test, extinction)` として計算します。実験計画のモデルであって、反応のデータから計算する指標ではありません。
-- ファイルに書いた実験プロトコルを読み込む機能はありません。セッションは Python で組み立てます。
-- スケジュールに渡す時刻は減ってはいけません。1 つの `Session` は 1 個体の 1 セッションに使います。
-
-## 開発
+Python 3.11 以上を要する。
 
 ```bash
-git clone https://github.com/OperantKit/experiment-core && cd experiment-core
-python -m venv .venv
-.venv/bin/python -m pip install -e ".[test]"
-.venv/bin/pytest
+pip install operantkit-experiment-core
 ```
 
-## 参考文献
+import 名は `experiment_core` である。PyPI の `experiment-core` は別のプロジェクトを指す。
 
-- Bouton, M. E. (2004). Context and behavioral processes in extinction. *Learning & Memory*, 11(5), 485–494. https://doi.org/10.1101/lm.78804
-- Bouton, M. E., & Bolles, R. C. (1979). Contextual control of the extinction of conditioned fear. *Learning and Motivation*, 10(4), 445–466. https://doi.org/10.1016/0023-9690(79)90057-2
-- Nevin, J. A. (1992). An integrative model for the study of behavioral momentum. *Journal of the Experimental Analysis of Behavior*, 57(3), 301–316. https://doi.org/10.1901/jeab.1992.57-301
+## 境界
 
-## ライセンス
+- スケジュールの判定、装置の入出力、ファイルへの記録を扱わない。
+- 1 つの `Session` は、1 個体の 1 セッションに対応する。渡す時刻は減少してはならない。
+- 復元の指標は文脈の類似度から計算する。反応のデータは用いない。[計算](docs/ja/session.md#復元の指標)
+- API は安定していない。
 
-MIT です。[LICENSE](LICENSE) を参照してください。
+## 位置
+
+| 層 | パッケージ |
+|---|---|
+| 強化の判定 | [contingency-py](https://github.com/OperantKit/contingency-py) |
+| **セッションの状態** | **experiment-core** |
+| セッションの駆動 | [session-runner](https://github.com/OperantKit/session-runner) |
+| 装置の入出力 | [experiment-io](https://github.com/OperantKit/experiment-io) |
+| 記録 | [session-recorder](https://github.com/OperantKit/session-recorder) |
+
+## 検証
+
+```bash
+pip install -e ".[test]"
+pytest
+```
+
+## 文書
+
+- [セッションの進み方とモジュール](docs/ja/session.md)
+- [AI のコーディングエージェント向けの案内](AGENTS.md)
+
+MIT ライセンス。[LICENSE](LICENSE)

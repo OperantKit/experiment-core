@@ -156,7 +156,7 @@ def test_ticks_during_delivery_do_not_change_the_start_event_on_a_concurrent_sch
 def test_potency_ignores_responses_during_delivery(
     responses: tuple[float, ...], expected_time: float
 ) -> None:
-    """FT 5 s; the time behind ``potency`` as the README describes it."""
+    """FT 5 s; the time behind ``potency`` as docs/en/session.md describes it."""
     session = Session(schedule=ScheduleBuilder.ft(5.0))
     session.start(timestamp=0.0)
     session.update(timestamp=0.0, total_responses=0)
