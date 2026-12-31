@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
 
+from contingency.entities import Outcome
 from contingency.entities import ResponseEvent as _CResponseEvent
 
 from .delay import DelayFunction
@@ -190,23 +191,35 @@ class Session:
             ]
             op_key = self._pending_response_operandum
             self._pending_response_operandum = None
-            reinforced = self._step_schedule(timestamp, is_new_response, operandum=op_key or "main")
-            idx = self._last_intended_operandum if reinforced else None
+            outcome = self._step_schedule(timestamp, is_new_response, operandum=op_key or "main")
+            idx = self._reinforced_operandum(outcome) if outcome.reinforced else None
             if idx is not None:
                 self._start_reinforcement(timestamp, operandum=idx)
             return
 
-        if self._step_schedule(timestamp, is_new_response):
+        if self._step_schedule(timestamp, is_new_response).reinforced:
             self._start_reinforcement(timestamp, operandum=None)
 
     def _step_schedule(
         self, timestamp: float, is_new_response: bool, operandum: str = "main"
-    ) -> bool:
-        """Step the schedule at the time since the start; return ``reinforced``."""
+    ) -> Outcome:
+        """Step the schedule at the time since the start."""
         assert self.start_time is not None  # set on the way to RUNNING
         elapsed = timestamp - self.start_time
         event = _CResponseEvent(time=elapsed, operandum=operandum) if is_new_response else None
-        return bool(self.schedule.step(elapsed, event).reinforced)
+        return self.schedule.step(elapsed, event)
+
+    def _reinforced_operandum(self, outcome: Outcome) -> int | None:
+        """The operandum whose component produced the reinforcer.
+
+        Time can complete a component after a response on another operandum.
+        A schedule that does not name the operandum leaves the last one that
+        was responded on.
+        """
+        key = outcome.meta.get("operandum")
+        if key in self._concurrent_component_keys:
+            return self._concurrent_component_keys.index(str(key))
+        return self._last_intended_operandum
 
     def _start_reinforcement(self, timestamp: float, operandum: int | None) -> None:
         trigger_ts = self.observation.timestamp_of_triggering_response

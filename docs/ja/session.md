@@ -14,7 +14,7 @@
 
 | モジュール | 役目 | 公開する名前 |
 |---|---|---|
-| `session` | セッション本体。状態 IDLE → RUNNING → REINFORCING → FINISHED、イベントの記録、並立スケジュールでのオペランダムごとの反応数 (`handle_response_on(index, timestamp)`)、強化率、強化率を感度の指数で累乗した行動モメンタム (Nevin, 1992) | `Session` |
+| `session` | セッション本体。状態 IDLE → RUNNING → REINFORCING → FINISHED、イベントの記録、並立スケジュールでのオペランダムごとの反応数 (`handle_response_on(index, timestamp)`)、強化子を生んだ成分のオペランダムでの強化の記録（最後に反応したオペランダムとは限らない）、強化率、強化率を感度の指数で累乗した行動モメンタム (Nevin, 1992) | `Session` |
 | `delay` | 遅延した強化子の効力 `exp(-k * delay)`。遅延に信号があるときは `k` を小さくします。各 `ReinforcerStartEvent` には、最後の反応から強化子の開始までの時間を信号なしの遅延として計算した値が記録されます。反応が強化子を生じさせたときは 1.0 です。提示中の反応は使わず、まだ反応が無いときは時刻 0 から数えます | `DelayFunction` |
 | `exit_condition` | セッションをいつ終えるか | `ExitCondition`、`ReinforcementCountExit`、`TimeLimitExit` |
 | `events` | セッションの状態とイベント ([session-recorder](https://github.com/OperantKit/session-recorder) が定め、ここから同じものを出し直します) | `SessionState`、`ResponseEvent`、`ReinforcerStartEvent`、`ReinforcerEndEvent`、`StateChangeEvent`、`SessionEvent` |

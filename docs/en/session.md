@@ -14,7 +14,7 @@ The log above has no `ResponseEvent`: `Session.events` holds only state changes 
 
 | Module | What it does | Exports |
 |---|---|---|
-| `session` | The session: states IDLE → RUNNING → REINFORCING → FINISHED, the event log, per-operandum counts under concurrent schedules (`handle_response_on(index, timestamp)`), reinforcement rate, and behavioral momentum as reinforcement rate raised to a sensitivity exponent (Nevin, 1992) | `Session` |
+| `session` | The session: states IDLE → RUNNING → REINFORCING → FINISHED, the event log, per-operandum counts under concurrent schedules (`handle_response_on(index, timestamp)`), reinforcers recorded with the operandum whose component produced them, which need not be the one responded on last, reinforcement rate, and behavioral momentum as reinforcement rate raised to a sensitivity exponent (Nevin, 1992) | `Session` |
 | `delay` | The potency of a delayed reinforcer, `exp(-k * delay)`, with a smaller `k` when the delay is signaled. Each `ReinforcerStartEvent` records the unsignaled value for the time from the last response to the start of the reinforcer, so it is 1.0 when a response produces the reinforcer. Responses during delivery are not used, and before any response the time is counted from 0 | `DelayFunction` |
 | `exit_condition` | When the session ends | `ExitCondition`, `ReinforcementCountExit`, `TimeLimitExit` |
 | `events` | Session states and events (defined in [session-recorder](https://github.com/OperantKit/session-recorder) and re-exported here; the same objects) | `SessionState`, `ResponseEvent`, `ReinforcerStartEvent`, `ReinforcerEndEvent`, `StateChangeEvent`, `SessionEvent` |
